@@ -2,7 +2,7 @@
 
 Open-source simulation framework, MZI non-ideality suite, differentiable PyTorch digital twin, and *in-situ* SPSA fine-tuning toolkit for a **Photonic Convolutional Neural Network (PCNN)** — accompanied by pre-trained and fine-tuned phase checkpoints so you can run inference, non-ideality sweeps, and benchmarks out of the box.
 
-> **Research Lineage & Acknowledgment:** This project grew out of an initial replication of the **FICONN** (Forward-only *In-situ* Coherent Optical Neural Network) architecture introduced by **Bandyopadhyay et al., *Nature Photonics* 18, 1335–1343 (2024)**. We first replicated FICONN's MZI mesh, NOFU microring activation, thermal crosstalk model, and forward-only training protocol, and then extended those building blocks into the multi-stage convolutional **PCNN** architecture with WDM pooling, depthwise-separable convolutions, and hybrid *ex-situ* / *in-situ* training.
+> **Research Lineage & Acknowledgment:** This project grew out of an initial replication of the **FICONN** (Fully Integrated Coherent Optical Neural Network) architecture introduced by **Bandyopadhyay et al., *Nature Photonics* 18, 1335–1343 (2024)**. We first replicated FICONN's MZI mesh, NOFU microring activation, thermal crosstalk model, and forward-only training protocol, and then extended those building blocks into the multi-stage convolutional **PCNN** architecture with WDM pooling, depthwise-separable convolutions, and hybrid *ex-situ* / *in-situ* training.
 
 ![PCNN Block Diagram](assets/block_diagram_pcnn.png)
 
