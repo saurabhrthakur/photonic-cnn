@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photonic-cnn"
+version = "0.1.0"
+description = "Open-source Photonic Convolutional Neural Network (PCNN) hardware simulator, MZI non-ideality suite, PyTorch digital twin, and SPSA in-situ trainer."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "Saurabh Ranjan", email = "saurabh.22549@sscbs.du.ac.in" },
+]
+keywords = [
+    "photonics",
+    "silicon-photonics",
+    "photonic-neural-network",
+    "mzi-mesh",
+    "clements-mesh",
+    "optical-computing",
+    "spsa",
+    "digital-twin",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.22",
+    "matplotlib>=3.5",
+    "tqdm>=4.60",
+    "Pillow>=9.0",
+]
+
+[project.optional-dependencies]
+torch = [
+    "torch>=2.0",
+]
+vision = [
+    "torch>=2.0",
+    "torchvision>=0.15",
+]
+gds = [
+    "gdsfactory>=7.0",
+]
+dev = [
+    "pytest>=7.0",
+    "build>=1.0",
+    "twine>=4.0",
+]
+
+[project.scripts]
+pcnn-train = "photonic_cnn.digital_twin:cli_main"
+pcnn-finetune = "photonic_cnn.in_situ:main"
+pcnn-transfer = "photonic_cnn.transfer:main"
+pcnn-cmxu-bench = "photonic_cnn.benchmarks:main"
+pcnn-power = "photonic_cnn.power:main"
+
+[project.urls]
+Homepage = "https://github.com/saurabhrthakur/photonic-cnn"
+Repository = "https://github.com/saurabhrthakur/photonic-cnn"
+Issues = "https://github.com/saurabhrthakur/photonic-cnn/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+photonic_cnn = ["weights/*.npz"]
+

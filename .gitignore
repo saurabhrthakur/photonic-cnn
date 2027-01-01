@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+
+# Datasets & runtime outputs
+data/
+mnist_data/
+*.npz
+!src/photonic_cnn/weights/*.npz
+*.pth
+*.pt
+pcnn_training_logs/
+pcnn_loss_curve*.png
+pcnn_training_curve*.png
+pcnn_hardware_*.png
+pcnn_insitu_finetuning_curves*.png
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+
