@@ -1,6 +1,8 @@
 # Photonic CNN (`photonic-cnn`)
 
-Open-source simulation framework, MZI non-ideality suite, differentiable PyTorch digital twin, and *in-situ* SPSA fine-tuning toolkit for a **Photonic Convolutional Neural Network (PCNN)** — accompanied by pre-trained and fine-tuned phase checkpoints so you can run inference, non-ideality sweeps, and benchmarks out of the box.
+Open-source simulation framework, MZI non-ideality suite, differentiable PyTorch digital twin, and *in-situ* SPSA fine-tuning toolkit for a **Photonic Convolutional Neural Network (PCNN)** — accompanied by pre-trained and fine-tuned phase checkpoints so you can run inference, non-ideality sweeps, and benchmarks out of the box. 
+
+The results of this research are presented in a manuscript currently under peer review, available on [arXiv](https://doi.org/10.48550/arXiv.2604.02429).
 
 > **Research Lineage & Acknowledgment:** This project grew out of an initial replication of the **FICONN** (Fully Integrated Coherent Optical Neural Network) architecture introduced by **Bandyopadhyay et al., *Nature Photonics* 18, 1335–1343 (2024)**. We first replicated FICONN's MZI mesh, NOFU microring activation, thermal crosstalk model, and forward-only training protocol, and then extended those building blocks into the multi-stage convolutional **PCNN** architecture with WDM pooling, depthwise-separable convolutions, and hybrid *ex-situ* / *in-situ* training.
 
