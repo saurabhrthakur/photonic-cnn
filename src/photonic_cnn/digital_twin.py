@@ -415,10 +415,16 @@ class PhotonicPCNNPyTorch(nn.Module):
         
         # Conv2 ----
         # 2A: Depthwise (9→1 MZI binary trees, no padding needed)
+        # Apply Conv2DelayNetwork tap losses: delays [28,27,26,15,14,13,2,1,0] ns * 10 cm/ns * 0.01 dB/cm
+        conv2_delays_ns = torch.tensor(
+            [28, 27, 26, 15, 14, 13, 2, 1, 0], device=x.device, dtype=torch.float64
+        )
+        conv2_amp_loss = 10 ** (-(conv2_delays_ns * 0.1) / 20.0)  # (9,)
         conv2a_results = []
         for ch in range(4):
             ch_data = pool1_intensity[:, :, ch]
             ch_patches = self._extract_patches(ch_data.reshape(batch_size, 13, 13), kernel_size=3) # (batch, 121, 9)
+            ch_patches = ch_patches * conv2_amp_loss.view(1, 1, 9)
             ch_out = self.conv2a_trees[ch](ch_patches.reshape(-1, 9)) # (batch*121,) scalar output
             conv2a_results.append(ch_out.view(batch_size, 121, 1))
         conv2a_out = torch.cat(conv2a_results, dim=2)
@@ -468,9 +474,9 @@ class PhotonicPCNNPyTorch(nn.Module):
 
     def _optical_pooling_1(self, x, n_channels, feature_width):
         """
-        Hardware-accurate Pool1 (OpticalPoolingLayer).
-        Includes 2.5dB structural loss (MaxUnits + WDM filter)
-        and asymmetric delay line losses [0, 0.1, 2.6, 2.7] dB.
+        Hardware-accurate Pool1 (OpticalPoolingLayer in layout.py).
+        Matches PoolingDelayNetwork (0.01 dB/ns -> [0, 0.01, 0.26, 0.27] dB)
+        and structural loss: 2x GSTAttenuator pass (2*0.3 dB) + WDMFilter (0.3 dB) = 0.9 dB.
         """
         batch_size = x.size(0)
         out_width = feature_width // 2
@@ -478,11 +484,10 @@ class PhotonicPCNNPyTorch(nn.Module):
         # Reshape to spatial: (batch, channels, H, W)
         x_spatial = x.view(batch_size, feature_width, feature_width, n_channels).permute(0, 3, 1, 2)
         
-        # Hardware applies different loss to each pixel in the 2x2 window due to delay lines
-        # Delays for W=26 are [0, 1, 26, 27] ns -> losses are [0, 0.1, 2.6, 2.7] dB
-        # Raster order: (1,1)[bot-right] is 0dB, (1,0)[bot-left] is 0.1dB, 
-        # (0,1)[top-right] is 2.6dB, (0,0)[top-left] is 2.7dB
-        loss_db_window = torch.tensor([[2.7, 2.6], [0.1, 0.0]], device=x.device, dtype=torch.float64)
+        # Delays for W=26 are [0, 1, 26, 27] ns -> losses_dB = d * 0.01 in PoolingDelayNetwork
+        # Raster order: (1,1)[bot-right] is 0dB, (1,0)[bot-left] is 0.01dB,
+        # (0,1)[top-right] is 0.26dB, (0,0)[top-left] is 0.27dB
+        loss_db_window = torch.tensor([[0.27, 0.26], [0.01, 0.0]], device=x.device, dtype=torch.float64)
         amp_loss_window = 10 ** (-loss_db_window / 20.0) # (2, 2)
         
         # Apply window loss block-wise
@@ -493,55 +498,44 @@ class PhotonicPCNNPyTorch(nn.Module):
         # Apply delay losses to input
         x_delayed = x_spatial * amp_loss_full
         
-        # Compute power for comparison
+        # Compute power for comparison (keep float64 for parity with NumPy hardware model)
         power = torch.abs(x_delayed)**2
         
         # Get indices of max-power pixels
-        _, indices = nn.functional.max_pool2d(power.float(), 2, 2, return_indices=True)
+        _, indices = nn.functional.max_pool2d(power, 2, 2, return_indices=True)
         
         # Gather original complex values (the already-delayed ones)
         x_delayed_flat = x_delayed.reshape(batch_size, n_channels, -1)
         indices_flat = indices.reshape(batch_size, n_channels, -1)
         pooled = torch.gather(x_delayed_flat, 2, indices_flat)
         
-        # Structural loss: Max tree (2.0dB) + WDM Filter (0.5dB) = 2.5dB total
-        structural_loss = 10 ** (-2.5 / 20.0)
+        # Structural loss: 2x GSTAttenuator (2*0.3 dB) + WDMFilter (0.3 dB) = 0.9 dB total
+        structural_loss = 10 ** (-0.9 / 20.0)
         pooled = pooled * structural_loss
         
         return pooled.reshape(batch_size, n_channels, out_width, out_width).permute(0, 2, 3, 1).reshape(batch_size, -1, n_channels)
 
     def _optical_pooling_2(self, x, n_channels, feature_width):
         """
-        Hardware-accurate Pool2 (PhotonicPoolingLayer2).
-        Includes 2.0dB structural loss (AWG Combiner + AWG Demux)
-        and asymmetric delay line losses [0, 0.1, 1.1, 1.2] dB.
+        Hardware-accurate Pool2 (OpticalPoolingLayer2 in layout.py).
+        Ideal mode has 0 dB delay-line loss and 4.0 dB structural loss
+        (AWGCombiner 2.0 dB + AWGDemultiplexer 2.0 dB).
         """
         batch_size = x.size(0)
         out_width = feature_width // 2
         
         x_spatial = x.view(batch_size, feature_width, feature_width, n_channels).permute(0, 3, 1, 2)
         
-        # Delay lines for W=11 are [0, 1, 11, 12] ns -> losses are [0, 0.1, 1.1, 1.2] dB
-        loss_db_window = torch.tensor([[1.2, 1.1], [0.1, 0.0]], device=x.device, dtype=torch.float64)
-        amp_loss_window = 10 ** (-loss_db_window / 20.0)
+        # SharedPool2DelayNetwork has 0 dB loss in ideal mode (loss applies only under propagation_loss=True)
+        power = torch.abs(x_spatial)**2
+        _, indices = nn.functional.max_pool2d(power, 2, 2, return_indices=True)
         
-        # Max pool out_width=5 means we only process 5*2=10 pixels in each dimension.
-        # But the input x_spatial is 11x11.
-        # We repeat the 2x2 pattern enough times to cover 12x12, then slice to 11x11
-        amp_loss_full = amp_loss_window.repeat(feature_width // 2 + 1, feature_width // 2 + 1)
-        amp_loss_full = amp_loss_full[:feature_width, :feature_width].unsqueeze(0).unsqueeze(0)
-        
-        x_delayed = x_spatial * amp_loss_full
-        
-        power = torch.abs(x_delayed)**2
-        _, indices = nn.functional.max_pool2d(power.float(), 2, 2, return_indices=True)
-        
-        x_delayed_flat = x_delayed.reshape(batch_size, n_channels, -1)
+        x_flat = x_spatial.reshape(batch_size, n_channels, -1)
         indices_flat = indices.reshape(batch_size, n_channels, -1)
-        pooled = torch.gather(x_delayed_flat, 2, indices_flat)
+        pooled = torch.gather(x_flat, 2, indices_flat)
         
-        # Structural loss: AWG Combiner (1.0dB) + AWG Demux (1.0dB) = 2.0dB
-        structural_loss = 10 ** (-2.0 / 20.0)
+        # Structural loss: AWG Combiner (2.0 dB) + AWG Demux (2.0 dB) = 4.0 dB
+        structural_loss = 10 ** (-4.0 / 20.0)
         pooled = pooled * structural_loss
         
         return pooled.reshape(batch_size, n_channels, out_width, out_width).permute(0, 2, 3, 1).reshape(batch_size, -1, n_channels)
